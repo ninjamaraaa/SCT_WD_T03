@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic Tac Arena on-211</title> 
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      /* Light (Bright Yellow Palette) */
+      --bg: #fff9c4;
+      --panel: #fff59d;
+      --text: #0f172a;
+      --muted:#64748b;
+      --tile:#ffe082;
+      --tile-border:#f6d365;
+      --accent:#f59e0b;
+      --win:#10b981;
+    }
+    .dark{
+      /* Deep bluish black */
+      --bg:#0b1220;
+      --panel:#0f172a;
+      --text:#e5edf9;
+      --muted:#94a3b8;
+      --tile:#12203b;
+      --tile-border:#203050;
+      --accent:#3b82f6;
+      --win:#34d399;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      display:grid;
+      place-items:center;
+    }
+
+    .app{
+      width:min(1000px, 94vw);
+      display:grid;
+      grid-template-columns: 1fr 280px;
+      gap:18px;
+    }
+    @media (max-width: 860px){ .app{ grid-template-columns: 1fr; } }
+
+    .card{
+      background:var(--panel);
+      border:1px solid var(--tile-border);
+      border-radius:16px;
+      box-shadow:0 8px 24px rgba(0,0,0,.18);
+    }
+
+    /* Top bar */
+    .top{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 16px; border-bottom:1px solid var(--tile-border);
+    }
+    .brand{ display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.2px}
+    .brand .logo{ width:28px; height:28px; border-radius:8px; background:var(--accent); display:grid; place-items:center; color:#fff; font-weight:800 }
+
+    .controls{ display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    .seg{ display:inline-flex; border:1px solid var(--tile-border); border-radius:10px; overflow:hidden; }
+    .seg button{
+      border:0; background:transparent; color:var(--text); padding:8px 12px; cursor:pointer; font-weight:600;
+    }
+    .seg button.active{ background:var(--accent); color:#fff; }
+    select, .btn{
+      border:1px solid var(--tile-border); background:transparent; color:var(--text);
+      padding:8px 12px; border-radius:10px; font-weight:600; cursor:pointer;
+    }
+    .btn.primary{ background:var(--accent); color:#fff; border-color:transparent; }
+    .toggle{
+      display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; border:1px solid var(--tile-border); cursor:pointer;
+    }
+
+    /* Game panel */
+    .game{
+      padding:16px;
+      display:grid; grid-template-rows:auto auto 1fr;
+      gap:12px;
+    }
+    .status{
+      min-height:1.5em;
+      color:var(--muted);
+      font-weight:600;
+    }
+    .winner{
+      font-size:clamp(20px, 3.4vw, 28px);
+      font-weight:800;
+      color:var(--win);
+    }
+
+    .board{
+      margin-top:6px;
+      display:grid; grid-template-columns: repeat(3, 1fr); gap:14px;
+    }
+    .cell{
+      background:var(--tile);
+      border:1px solid var(--tile-border);
+      border-radius:14px;
+      aspect-ratio:1/1;
+      display:grid; place-items:center;
+      font-size:clamp(34px, 6.2vw, 56px);
+      font-weight:800; letter-spacing:1px;
+      cursor:pointer; user-select:none;
+      transition:transform .02s ease, background .15s ease, border-color .15s ease;
+    }
+    .cell:hover{ transform:translateY(1px); border-color:var(--accent); }
+    .cell.disabled{ cursor:not-allowed; opacity:.75 }
+
+    .tile-x{ color:#06b6d4 }  /* cyan */
+    .tile-o{ color:#8b5cf6 }  /* violet */
+    .win-tile{ box-shadow:0 0 0 3px rgba(16,185,129,.35) inset; }
+
+    /* Right sidebar */
+    .side{ padding:16px; display:grid; gap:14px; }
+    .side h3{ margin:0 0 6px 0; font-size:16px }
+    .stat{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 12px; border:1px solid var(--tile-border); border-radius:10px; background:var(--tile);
+      font-weight:600;
+    }
+    .side small{ color:var(--muted) }
+
+    /* Footer row */
+    .row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+  </style>
+</head>
+<body class="dark">
+  <div class="app">
+    <!-- LEFT: main game -->
+    <section class="card">
+      <div class="top">
+        <div class="brand">
+          <div class="logo">XO</div>
+          Tic Tac Arena 
+        </div>
+        <div class="controls">
+          <div class="seg" role="tablist" aria-label="Mode">
+            <button id="bPvp" class="active" role="tab" aria-selected="true">Human vs Human</button>
+            <button id="bCpu" role="tab" aria-selected="false">Human vs AI</button>
+          </div>
+          <select id="difficulty" title="Difficulty (AI)">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+          <button id="theme" class="toggle" title="Toggle theme">🌙 <span>Dark</span></button>
+          <button id="restart" class="btn primary">Restart</button>
+        </div>
+      </div>
+
+      <div class="game">
+        <div id="status" class="status">X to move.</div>
+        <div id="winner" class="winner" aria-live="polite"></div>
+        <div id="board" class="board" aria-label="Board"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: leaderboard -->
+    <aside class="card side" aria-label="Leaderboard">
+      <h3>Leaderboard</h3>
+      <div class="stat">Player X <span id="sx">0</span></div>
+      <div class="stat">Player O <span id="so">0</span></div>
+      <div class="stat">Draws <span id="sd">0</span></div>
+      <div class="row">
+        <button id="resetScores" class="btn">Reset Scores</button>
+        <small>Wins are stored in your browser.</small>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Sounds -->
+  <audio id="sX" preload="auto" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.wav"></audio>
+  <audio id="sO" preload="auto" src="https://assets.mixkit.co/sfx/preview/mixkit-retro-arcade-casino-notification-211.wav"></audio>
+
+  <script>
+    // ---------- Elements ----------
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const winnerEl = document.getElementById('winner');
+    const bPvp = document.getElementById('bPvp');
+    const bCpu = document.getElementById('bCpu');
+    const diffEl = document.getElementById('difficulty');
+    const themeBtn = document.getElementById('theme');
+    const restartBtn = document.getElementById('restart');
+    const resetScoresBtn = document.getElementById('resetScores');
+    const sx = document.getElementById('sx');
+    const so = document.getElementById('so');
+    const sd = document.getElementById('sd');
+    const sX = document.getElementById('sX');
+    const sO = document.getElementById('sO');
+
+    // ---------- State ----------
+    const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board, current, over, mode = 'pvp', winLine = [];
+    let scores = JSON.parse(localStorage.getItem('t3-scores') || '{"X":0,"O":0,"D":0}');
+
+    // ---------- Setup ----------
+    function init(){
+      boardEl.innerHTML = '';
+      for(let i=0;i<9;i++){
+        const c = document.createElement('button');
+        c.className = 'cell';
+        c.type = 'button';
+        c.setAttribute('data-i', i);
+        c.setAttribute('aria-label', 'Cell '+(i+1));
+        boardEl.appendChild(c);
+      }
+      updateScores();
+      resetGame();
+    }
+
+    // ---------- Helpers ----------
+    const empties = b => b.map((v,i)=>!v ? i : null).filter(v=>v!==null);
+    function status(msg){ statusEl.textContent = msg; }
+    function setWinner(msg){ winnerEl.textContent = msg; }
+    function clearWinner(){ winnerEl.textContent = ''; }
+
+    function render(){
+      [...boardEl.children].forEach((cell,i)=>{
+        const v = board[i];
+        cell.textContent = v||'';
+        cell.className = 'cell'+(v?(' tile-'+v.toLowerCase()):'')+(over?' disabled':'');
+        if (winLine.includes(i)) cell.classList.add('win-tile');
+      });
+    }
+
+    function winInfo(b){
+      for(const L of LINES){
+        const [a,m,n] = L;
+        if (b[a] && b[a]===b[m] && b[a]===b[n]) return {player:b[a], line:L};
+      }
+      if (b.every(Boolean)) return {player:'D', line:[]};
+      return null;
+    }
+
+    // ---------- Core actions ----------
+    function place(i){
+      if (over || board[i]) return;
+      board[i] = current;
+      (current==='X'?sX:sO).currentTime = 0;
+      (current==='X'?sX:sO).play().catch(()=>{});
+      const res = winInfo(board);
+      if(res){
+        over = true; winLine = res.line; render();
+        if(res.player==='D'){ scores.D++; setWinner('It’s a draw.'); }
+        else{ scores[res.player]++; setWinner(`Player ${res.player} wins!`); }
+        persistScores(); updateScores(); return;
+      }
+      current = current==='X'?'O':'X';
+      render(); status(`${current} to move.`);
+      if (mode==='cpu' && current==='O') setTimeout(cpuMove, 140);
+    }
+
+    function resetGame(){
+      board = Array(9).fill(null);
+      current = 'X'; over = false; winLine = [];
+      clearWinner(); status(`${current} to move.`); render();
+    }
+
+    // ---------- CPU ----------
+    function cpuMove(){
+      const d = diffEl.value;
+      let idx;
+      if (d==='easy') idx = pickRandom(board);
+      else if (d==='medium') idx = pickHeuristic(board);
+      else idx = bestMove(board, 'O').index;
+      place(idx);
+    }
+    const pickRandom = b => { const e = empties(b); return e[Math.floor(Math.random()*e.length)]; };
+    function pickHeuristic(b){
+      const e = empties(b);
+      for (const i of e){ const c=b.slice(); c[i]='O'; if (winInfo(c)?.player==='O') return i; }
+      for (const i of e){ const c=b.slice(); c[i]='X'; if (winInfo(c)?.player==='X') return i; }
+      if (!b[4]) return 4;
+      const corners=[0,2,6,8].filter(i=>!b[i]); if (corners.length) return corners[Math.floor(Math.random()*corners.length)];
+      return pickRandom(b);
+    }
+    function bestMove(b, ai){
+      const human = ai==='X'?'O':'X';
+      let best={score:-Infinity,index:null};
+      for(const i of empties(b)){
+        const c=b.slice(); c[i]=ai;
+        const s=minimax(c,false,ai,human,-Infinity,Infinity,0);
+        if (s>best.score) best={score:s,index:i};
+      }
+      return best;
+    }
+    function minimax(b,isMax,ai,human,alpha,beta,depth){
+      const r = winInfo(b);
+      if (r){
+        if (r.player===ai) return 10-depth;
+        if (r.player===human) return depth-10;
+        return 0;
+      }
+      if (isMax){
+        let best=-Infinity;
+        for(const i of empties(b)){
+          b[i]=ai;
+          best=Math.max(best, minimax(b,false,ai,human,alpha,beta,depth+1));
+          b[i]=null; alpha=Math.max(alpha,best); if (beta<=alpha) break;
+        }
+        return best;
+      }else{
+        let best=Infinity;
+        for(const i of empties(b)){
+          b[i]=human;
+          best=Math.min(best, minimax(b,true,ai,human,alpha,beta,depth+1));
+          b[i]=null; beta=Math.min(beta,best); if (beta<=alpha) break;
+        }
+        return best;
+      }
+    }
+
+    // ---------- Scores ----------
+    function updateScores(){ sx.textContent=scores.X; so.textContent=scores.O; sd.textContent=scores.D; }
+    function persistScores(){ localStorage.setItem('t3-scores', JSON.stringify(scores)); }
+
+    // ---------- Events ----------
+    boardEl.addEventListener('click', e=>{
+      const cell = e.target.closest('.cell'); if (!cell) return;
+      place(+cell.getAttribute('data-i'));
+    });
+
+    bPvp.addEventListener('click', ()=>{
+      bPvp.classList.add('active'); bCpu.classList.remove('active'); mode='pvp'; diffEl.disabled=true; diffEl.style.opacity='.6'; resetGame();
+    });
+    bCpu.addEventListener('click', ()=>{
+      bCpu.classList.add('active'); bPvp.classList.remove('active'); mode='cpu'; diffEl.disabled=false; diffEl.style.opacity='1'; resetGame();
+    });
+
+    restartBtn.addEventListener('click', resetGame);
+
+    themeBtn.addEventListener('click', ()=>{
+      document.body.classList.toggle('dark');
+      themeBtn.querySelector('span').textContent = document.body.classList.contains('dark') ? 'Dark' : 'Light';
+    });
+
+    resetScoresBtn.addEventListener('click', ()=>{
+      scores = {X:0,O:0,D:0}; persistScores(); updateScores();
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', e=>{
+      const k = e.key.toLowerCase();
+      if (/^[1-9]$/.test(k)) place(+k-1);
+      else if (k==='r') resetGame();
+      else if (k==='m') (mode==='pvp'?bCpu:bPvp).click();
+      else if (k==='t') themeBtn.click();
+    });
+
+    // Start
+    diffEl.disabled = true; diffEl.style.opacity='.6';
+    init();
+  </script>
+</body>
+</html>
